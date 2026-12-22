@@ -62,6 +62,11 @@ def roll_dice(string: str, get_global_environment, set_global_environment) -> tu
         ret = "error"
     return ret, embed
 
+def escape_name(name: str) -> str:
+    """A name chosen by someone else, as plain text on one line: no markdown, no mentions."""
+    return re.sub(r"([\\*_~`|<>\[\]])", r"\\\1", " ".join(name.split()))
+
+
 def quote(text: str) -> str:
     return text and "\n".join(("> " + line) for line in text.split("\n"))
 

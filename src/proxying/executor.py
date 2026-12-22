@@ -9,7 +9,7 @@ from ..backend.database.guild import MessageLink
 from ..backend.database.permission import GuildPermissions
 from ..backend.database.user import UserID
 from ..backend.models import Proxy, MessageDat, GuildDat
-from ..backend.utils import convert_attachments, quote, DelimitedString
+from ..backend.utils import convert_attachments, escape_name, quote, DelimitedString
 from ..service import Webhook, Context, Attachment, Embed
 from ..service.common import AllowedMention, MentionPreference
 
@@ -68,12 +68,16 @@ async def send_proxy_message(
             mention_pref = mentioned_user.mention_preference if mentioned_user else MentionPreference.NO_PREFERENCE
             mention_str = f"{parent_proxy.name} (<@{lnk.platform_user}>)"
         else:
+            mention_str = ref.author.mention
             try:
-                mentioned_user = await ref.member() or ref.author  # not a member: a webhook, or someone who left
+                mentioned_user = await ref.member()
+                if mentioned_user is None:  # a webhook, or someone who left
+                    mentioned_user = ref.author
+                    if ref.author.is_bot:  # nobody to mention, Fluxer would show a bare ID
+                        mention_str = escape_name(ref.author.display_name)
             except: # mysterious exception
                 mentioned_user = ref.author
             mention_pref = mentioned_user.mention_preference if mentioned_user else MentionPreference.NO_PREFERENCE
-            mention_str = ref.author.mention
 
     allowed_mentions = AllowedMention(
         mention_pref != MentionPreference.PREFER_NO_MENTION, # temporary solution rn
