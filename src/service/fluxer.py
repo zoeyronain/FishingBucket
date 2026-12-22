@@ -364,8 +364,8 @@ class Message(c.Message[fluxer.Message, fluxer.Bot]):
     def author(self) -> c.User:
         return User(self.raw.author, self.bot)
 
-    async def member(self) -> c.Member:
-        return Member(await self.guild.get_member(self.id), self.bot) # type: ignore # this should not fail
+    async def member(self) -> c.Member | None:
+        return await self.guild.get_member(self.author.id) # type: ignore # raises in a DM, callers handle that
 
     @property
     def channel(self) -> c.Channel:

@@ -69,7 +69,7 @@ async def send_proxy_message(
             mention_str = f"{parent_proxy.name} (<@{lnk.platform_user}>)"
         else:
             try:
-                mentioned_user = await ref.member()
+                mentioned_user = await ref.member() or ref.author  # not a member: a webhook, or someone who left
             except: # mysterious exception
                 mentioned_user = ref.author
             mention_pref = mentioned_user.mention_preference if mentioned_user else MentionPreference.NO_PREFERENCE
