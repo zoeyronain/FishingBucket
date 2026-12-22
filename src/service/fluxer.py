@@ -12,6 +12,7 @@ from aiohttp import ClientSession
 
 from . import common as c
 from .common import Embed, File, RawEmbed, AllowedMention, SendMessageKwargs, MentionPreference, SendMessageArgs
+from ..backend.config import Config
 from ..backend.models import Platform
 from ..interaction import Interactions, Interaction
 
@@ -403,7 +404,7 @@ class Message(c.Message[fluxer.Message, fluxer.Bot]):
     async def mention(self) -> str:
         channel = Channel(await self.bot.fetch_channel(str(self.channel_id)), self.bot)
 
-        return f"https://web.fluxer.app/channels/{channel.guild_id or '@me'}/{channel.id}/{self.id}"
+        return f"{Config.cfg(Platform.Fluxer).instance_url}/channels/{channel.guild_id or '@me'}/{channel.id}/{self.id}"
 
     @property
     def has_reference(self) -> bool: return self.raw.referenced_message is not None

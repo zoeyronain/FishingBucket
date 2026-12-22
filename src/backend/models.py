@@ -128,7 +128,13 @@ class Proxy:
 
     @staticmethod
     def random_avatar() -> str:
-        return f"https://fluxerstatic.com/avatars/avatars/{random.randint(0, 5)}.png"
+        from .config import Config  # here, because config.py imports this module
+
+        number = random.randint(0, 5)
+        config = getattr(Config, "instance", None)  # not loaded in the import tests
+        if config is None or config.fluxer.api_url.host == "api.fluxer.app":
+            return f"https://fluxerstatic.com/avatars/avatars/{number}.png"
+        return f"{config.fluxer.instance_url}/avatars/{number}.png"
 
 
     def __repr__(self) -> str:

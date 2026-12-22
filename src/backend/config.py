@@ -47,6 +47,13 @@ class PlatformConfig(BaseModel):
     api_url: HttpUrl
     prefixes: list[str]
 
+    @property
+    def instance_url(self) -> str:
+        """Address of the Fluxer instance's web app: the API address without its path."""
+        if self.api_url.host == "api.fluxer.app":
+            return "https://web.fluxer.app"
+        return str(self.api_url).removesuffix(self.api_url.path or "")
+
 
 class Config_(BaseModel):
     fluxer: PlatformConfig
