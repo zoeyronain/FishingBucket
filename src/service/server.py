@@ -4,12 +4,10 @@ from abc import ABC, abstractmethod
 from contextlib import suppress
 from typing import Callable, Coroutine, Any, Awaitable
 
-import discord
 import fluxer
 from fluxer import gateway as fluxer_gateway
 
 from .common import Bot as BotT
-from .discord import Bot as DiscordBot
 from .fluxer import Bot as FluxerBot
 from ..backend.config import Config
 from ..backend.data_reader import DataReader
@@ -21,7 +19,7 @@ type Coro = Callable[..., Coroutine[Any, Any, Any]]
 
 print, error = start_log("server")
 
-class Server[Bot = fluxer.Bot | discord.Bot](ABC):
+class Server[Bot = fluxer.Bot](ABC):
     bot: Bot
     platform: Platform
     ready: bool = False
@@ -129,57 +127,7 @@ class Fluxer(Server[fluxer.Bot]):
         return FluxerBot(self.bot, self.bot)
 
 
-class Discord(Server[discord.Bot]):
-    platform = Platform.Discord
-    bot: discord.Bot
-
-    async def tip_loop_inner(self, parsed: str):
-        await self.bot.change_presence(activity=discord.CustomActivity(parsed), status=discord.Status.online)
-
-    def __init__(self):
-        self.events: list[Coro] = []
-        self.tip_loop_task: asyncio.Task | None = None
-
-    async def start(self):
-        intents = discord.Intents.default()
-        intents.message_content = True
-        self.bot = discord.Bot(intents=intents)
-        for event in self.events:
-            self.bot.event(event)
-
-        if Config.instance.use_extras and (self.tip_loop_task is None or self.tip_loop_task.done()):
-            self.tip_loop_task = asyncio.create_task(self.tip_loop(self.tip_loop_inner))
-
-        print("Start Discord bot")
-        await self.bot.start(Config.cfg(Platform.Discord).token)
-
-
-    async def close(self):
-        print("End Discord bot")
-        await self.bot.close()
-
-        if self.tip_loop_task is not None and not self.tip_loop_task.done():
-            self.tip_loop_task.cancel()
-
-            with suppress(asyncio.CancelledError):
-                await self.tip_loop_task
-
-            self.tip_loop_task = None
-
-        print("Discord bot finished")
-
-    def event(self, function: Coro):
-        self.events.append(function)
-
-    def clear_events(self):
-        if hasattr(self, "bot"):
-            self.bot._event_handlers.clear()
-
-    def get_bot(self) -> DiscordBot:
-        return DiscordBot(self.bot, self.bot)
-
-
-ALL_SERVERS = [Fluxer, Discord]
+ALL_SERVERS = [Fluxer]
 
 SERVER_INSTANCES: list[Server] = []
 PLATFORM_TO_SERVER: dict[Platform, Server] = {}

@@ -3,7 +3,6 @@ import shutil
 import json
 import asyncio
 import aiohttp
-import base64
 import typer
 
 from math import floor, ceil
@@ -24,9 +23,7 @@ MAX_COLUMNS = shutil.get_terminal_size().columns
 H1 = "=" * MAX_COLUMNS
 
 FLUXER_BOT_TOKEN_RE = re.compile(r"(\d+)\.[a-zA-Z0-9_-]{43}")
-DISCORD_BOT_TOKEN_RE = re.compile(r"([a-zA-Z0-9_-]+?)\.([a-zA-Z0-9_-]+?)\.([a-zA-Z0-9_-]+?)")
 FLUXER_CLIENT_SECRET_RE = re.compile(r"[a-zA-Z0-9_-]{43}")
-DISCORD_CLIENT_SECRET_RE = re.compile(r"[a-zA-Z0-9_-]{32}")
 
 YN_VALIDATE = ((lambda s: bool(s) and s.lower()[0] in "yn"), "Please enter a yes or a no!")
 
@@ -227,51 +224,6 @@ def main():
         }
     }
     
-    do_discord = prompt(
-        f"Do you want {bot_name} to work on Discord also [y/n]?",
-        YN_VALIDATE
-    )
-    
-    discord_client_id = 0
-    if do_discord.lower()[0] == "y":
-        discord_token = DISCORD_BOT_TOKEN_RE.fullmatch(prompt(
-            f"{bot_name} needs a token. Give it a token to log in with.",
-            (lambda s: bool(DISCORD_BOT_TOKEN_RE.fullmatch(s)), "Make sure you are providing a valid Discord token!"),
-            password=True
-        ))
-        assert discord_token is not None
-        discord_token_client_id_part = discord_token.group(1)
-        discord_client_id = int(base64.b64decode(discord_token_client_id_part + "=" * (len(discord_token_client_id_part) % 4)).decode())
-        print(f" Information received. Found client ID {discord_client_id}.")
-        print()
-    
-        discord_guild_invite = prompt(
-            f"(Optional) {bot_name} wants a support server. Give it its invite link, if any.",
-            (lambda s: not s or s.startswith("https://discord.gg"), "Make sure you are providing a valid https://discord.gg invite!")
-        )
-    
-        discord_guild_id = 0
-    
-        if discord_guild_invite:
-            discord_guild_id = int(prompt(
-                f"{bot_name} needs your support server's ID. Give it the server ID.",
-                (lambda s: is_int(s) and int(s) > 0, "Make sure you are providing a valid server ID!"),
-            ))
-    
-        output_dict["discord"] = {
-            "token": discord_token.group(0),
-            "guild_invite": discord_guild_invite,
-            "guild_id": discord_guild_id,
-            "bot_invite": f"https://discord.com/oauth2/authorize?client_id={discord_client_id}&permissions=413122554944&integration_type=0&scope=bot",
-            "client_id": discord_client_id,
-            "api_url": "https://discord.com/api/v10",
-            "prefixes": [
-                "fish!",
-                f"<@{discord_client_id}>"
-            ]
-        }
-    
-    
     do_extra = prompt(
         f"Do you want {bot_name} to use extra features like donation link and API [y/n]?",
         YN_VALIDATE
@@ -344,17 +296,6 @@ def main():
                     "client_secret": client_secret,
                 }
             }
-            if "discord" in output_dict:
-                discord_client_secret = prompt(
-                    "Provide the Discord bot's client secret.",
-                    (lambda s: bool(DISCORD_CLIENT_SECRET_RE.fullmatch(s)), "Make sure you provide a valid Discord client secret!"),
-                    password=True
-                )
-                api_server["discord"] = {
-                    "client_id": discord_client_id,
-                    "client_secret": discord_client_secret,
-                }
-    
             output_dict["api_server"] = api_server
     
         else:

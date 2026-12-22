@@ -180,17 +180,13 @@ class FullProxy(Proxy):
 
 class Platform(Enum):
     Fluxer = auto()
-    Discord = auto()
 
     def get(self) -> int:
-        if self == Platform.Fluxer:
-            return 0
-        else:
-            return 1
+        return 0 # stored in the database
 
     @classmethod
     def from_(cls, id_: int) -> Platform:
-        return [Platform.Fluxer, Platform.Discord][id_]
+        return [Platform.Fluxer][id_]
 
 
 @dataclass(slots=True, frozen=True)

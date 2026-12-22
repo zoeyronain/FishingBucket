@@ -11,7 +11,6 @@ from ..backend.config import Config
 from ..backend.data_reader import DataReader
 from ..backend.database.database import get_db
 from ..backend.template_utils import Template
-from ..backend.models import Platform
 from ..service import Context, Embed
 
 
@@ -29,20 +28,8 @@ def setup():
 
     @hook_command("invite")
     async def _(context: Context):
-        def get_invites(plat: Platform) -> tuple[str, str]:
-            return Config.cfg(plat).bot_invite, Config.cfg(plat).guild_invite
-
-        bot_invite, server_invite = get_invites(context.platform)
-        description = f"Use [this link]({bot_invite}) to invite me to your community!\nSupport community invite: {server_invite}."
-
-        if len(Platform) > 1:
-            description += "\n\n"
-            parts = []
-            for platform in Platform:
-                if platform != context.platform and Config.cfg(platform):
-                    b, s = get_invites(platform)
-                    parts.append(f"Come join us on {platform.name}! [Invite bot]({b}) and [join community]({s})!")
-            description += "\n".join(parts)
+        config = Config.cfg(context.platform)
+        description = f"Use [this link]({config.bot_invite}) to invite me to your community!\nSupport community invite: {config.guild_invite}."
 
         await context.reply("", embeds=[
             Embed(
@@ -157,7 +144,7 @@ def setup():
             "database_version": ("Database version", str(int(db_stats["version"]))),
             "version": ("Code version", DataReader.instance["last_commit"]),
             "system": ("System", f"{platform.system()} {platform.release()} {platform.version()} {platform.machine()}"),
-            "framework": ("Framework", f"custom (using fluxer.py + py-cord) w/ Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
+            "framework": ("Framework", f"custom (using fluxer.py) w/ Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
         }
         if stat:
             k, v = stats[stat]

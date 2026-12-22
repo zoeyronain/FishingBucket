@@ -24,17 +24,6 @@
         },
         "fluxer": {
           "$ref": "#/$defs/ApiServerPlatformConfig"
-        },
-        "discord": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ApiServerPlatformConfig"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         }
       },
       "required": [
@@ -187,17 +176,6 @@
   "properties": {
     "fluxer": {
       "$ref": "#/$defs/PlatformConfig"
-    },
-    "discord": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/PlatformConfig"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
     },
     "name": {
       "title": "Name",

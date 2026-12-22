@@ -6,13 +6,12 @@
 ![GitHub repo size](https://img.shields.io/github/repo-size/FishingBucket/FishingBucket)
 
 ![Fluxer](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.fluxer.app%2Fv1%2Finvites%2Ffishingbucket&query=%24.presence_count&suffix=%20online&logo=Fluxer&label=Fluxer&logoColor=4641D9&labelColor=white&color)
-![Discord](https://img.shields.io/discord/1478257699274621120?label=Discord&logo=discord&labelColor=white)
 
 ---
 
 FishingBucket is the next-generation of proxy services.
 
-Fluxer and Discord bot to forward messages into faux-profiles called "proxies", akin to
+Fluxer bot to forward messages into faux-profiles called "proxies", akin to
 Tupperbox and PluralKit.
 
 

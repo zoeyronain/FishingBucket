@@ -1,7 +1,6 @@
 import asyncio
 import time
 
-import discord
 import fluxer
 
 from ..backend.database.database import get_db
@@ -13,10 +12,9 @@ from ..interaction import Interactions
 from ..proxying.editing import try_reverse_engineer
 from ..proxying.event import on_user_message
 from ..proxying.executor import edit_proxy_message
-from ..service import Context, Server, FluxerServer, DiscordServer, FluxerContext, DiscordContext, \
+from ..service import Context, Server, FluxerServer, FluxerContext, \
     ReactionActionEvent, Embed, Message
 from ..service.fluxer import Message as FluxerMessage, ReactionActionEvent as FluxerReactionActionEvent, Bot as FluxerBot
-from ..service.discord import Message as DiscordMessage, ReactionActionEvent as DiscordReactionActionEvent, Bot as DiscordBot
 from ..backend.config import Config
 from ..commands.generic import get_command_awaitable, ParseError, EarlyExitException
 
@@ -159,9 +157,6 @@ def setup(server: Server):
     if server.platform is Platform.Fluxer:
         setup_fluxer(server)
 
-    if server.platform is Platform.Discord:
-        setup_discord(server)
-
 
 def setup_fluxer(server: FluxerServer):
     @server.event
@@ -183,31 +178,6 @@ def setup_fluxer(server: FluxerServer):
     async def on_message_delete(data: dict):
         channel_id, message_id = int(data["channel_id"]), int(data["id"])
         message = MessageDat(message_id, channel_id, Platform.Fluxer)
-        lnk = await get_db().guilds.get_message_link(message)
-        if lnk:
-            await get_db().guilds.delete_link_message(message)
-
-
-def setup_discord(server: DiscordServer):
-    @server.event
-    async def on_message(message: discord.Message):
-        if message.type in (discord.MessageType.default, discord.MessageType.reply):
-            context = DiscordContext(DiscordMessage(message, server.bot), DiscordBot(server.bot, server.bot))
-            await message_wrapper(context)
-
-    @server.event
-    async def on_message_edit(before: discord.Message, after: discord.Message):
-        context = DiscordContext(DiscordMessage(after, server.bot), DiscordBot(server.bot, server.bot))
-        await message_wrapper(context)
-
-    @server.event
-    async def on_raw_reaction_add(event: discord.RawReactionActionEvent):
-        context = DiscordReactionActionEvent(event, server.bot)
-        await handle_reaction(context, server)
-
-    @server.event
-    async def on_message_delete(message: discord.Message):
-        message = MessageDat(message.id, message.channel.id, Platform.Discord)
         lnk = await get_db().guilds.get_message_link(message)
         if lnk:
             await get_db().guilds.delete_link_message(message)

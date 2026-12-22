@@ -103,39 +103,6 @@ def _():
         except ValueError as e:
             raise HTTPException(400, str(e))
 
-    if app.context.config.api_server and app.context.config.api_server.discord and app.context.config.discord:
-        discord = app.context.config.api_server.discord
-        discord_config = app.context.config.discord
-
-        @router.get("/auth/discord", status_code=307)
-        async def _(redirect_uri: str) -> RedirectResponse:
-            return RedirectResponse(f"https://discord.com/oauth2/authorize?client_id={discord.client_id}&response_type=code&redirect_uri={redirect_uri}&scope=identify")
-
-        @router.post("/auth/discord/login", response_model=LoginInformation)
-        async def _(request: Request) -> LoginInformation:
-            req = await request.json()
-            async with aiohttp.ClientSession() as session:
-                payload = {
-                    "grant_type": "authorization_code",
-                    "code": req.get("code"),
-                    "redirect_uri": req.get("redirect_uri"),
-                    "client_id": discord.client_id,
-                    "client_secret": discord.client_secret
-                }
-                async with session.post(
-                        f"{discord_config.api_url}/oauth2/token",
-                        data=payload,
-                        headers={'Content-Type': 'application/x-www-form-urlencoded'}
-                ) as resp:
-                    data = await resp.json()
-                    access_token = data["access_token"]
-                    async with session.get(f"{discord_config.api_url}/users/@me", headers={"Authorization": "Bearer " + access_token}) as resp_user:
-                        obj = await resp_user.json()
-                        user_id = SSOID(int(obj["id"]))
-                        native_id = await app.context.database.users.get_user_id(user_id, Platform.Discord) or UserID(-1)
-                        session_id, expires = await Database.instance.new_session(native_id, obj, Platform.Discord, user_id)
-                        return LoginInformation(session_id=session_id, user=obj, platform="discord", expires=expires)
-
     if app.context.config.api_server and app.context.config.api_server.fluxer:
         fluxer = app.context.config.api_server.fluxer
 

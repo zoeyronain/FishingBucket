@@ -23,13 +23,10 @@ class ApiServer(BaseModel):
     database: FilePath
     ratelimits: RateLimits
     fluxer: ApiServerPlatformConfig
-    discord: ApiServerPlatformConfig | None = None
 
     def cfg(self, item: Platform) -> ApiServerPlatformConfig | None:
         if item is Platform.Fluxer:
             return self.fluxer
-        elif item is Platform.Discord:
-            return self.discord
         return None
 
 
@@ -53,7 +50,6 @@ class PlatformConfig(BaseModel):
 
 class Config_(BaseModel):
     fluxer: PlatformConfig
-    discord: PlatformConfig | None = None
 
     name: str
     database_file: str
@@ -70,8 +66,6 @@ class Config_(BaseModel):
     def cfg(self, item: Platform) -> PlatformConfig | None:
         if item is Platform.Fluxer:
             return self.fluxer
-        elif item is Platform.Discord:
-            return self.discord
         return None
 
 
@@ -89,8 +83,6 @@ class Config:
     def cfg(cls, item: Platform) -> PlatformConfig | None:
         if item is Platform.Fluxer:
             return cls.instance.fluxer
-        elif item is Platform.Discord:
-            return cls.instance.discord
         return None
 
     @classmethod

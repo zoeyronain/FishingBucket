@@ -161,7 +161,7 @@ class LoginInformation(BaseModel):
     session_id: str
     user: dict
     expires: float
-    platform: Literal["discord"] | Literal["fluxer"]
+    platform: Literal["fluxer"]
 
 class RefreshLogin(BaseModel):
     expires: float
