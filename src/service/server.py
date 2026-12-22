@@ -122,7 +122,8 @@ class Fluxer(Server[fluxer.Bot]):
         self.events.append(function)
 
     def clear_events(self):
-        self.bot._event_handlers.clear()
+        if hasattr(self, "bot"):
+            self.bot._event_handlers.clear()
 
     def get_bot(self) -> FluxerBot:
         return FluxerBot(self.bot, self.bot)
@@ -171,7 +172,8 @@ class Discord(Server[discord.Bot]):
         self.events.append(function)
 
     def clear_events(self):
-        self.bot._event_handlers.clear()
+        if hasattr(self, "bot"):
+            self.bot._event_handlers.clear()
 
     def get_bot(self) -> DiscordBot:
         return DiscordBot(self.bot, self.bot)

@@ -2,7 +2,7 @@ from collections import namedtuple
 from typing import Literal, Type, Generator
 
 from .models import Edit, BatchEdit, Proxy, ProxyTag, EphemeralID, DeleteProxyEdit, DeleteProxyTagEdit, NewProxyTagEdit, \
-    NewProxyEdit, EditProxyEdit, EditProxyTagEdit, SetRelationshipEdit
+    NewProxyEdit, EditProxyEdit, EditProxyTagEdit, SetRelationshipEdit, EditProxyField, EditProxyTagField
 from ..backend import models as source
 from ..backend.database.database import Database
 from ..backend.database.user import UserID
@@ -60,10 +60,12 @@ async def handle_batch_edit(batch_edit: BatchEdit, owner: UserID, database: Data
     # VALIDATION
 
     for delete_proxy_edit in filter_edit_type(batch_edit.edits, DeleteProxyEdit):
-        await ensure_proxy(delete_proxy_edit.proxy_id)
+        if isinstance(delete_proxy_edit.proxy_id, int):
+            await ensure_proxy(delete_proxy_edit.proxy_id)
 
     for delete_proxy_tag_edit in filter_edit_type(batch_edit.edits, DeleteProxyTagEdit):
-        await ensure_tag(delete_proxy_tag_edit.tag_id)
+        if isinstance(delete_proxy_tag_edit.tag_id, int):
+            await ensure_tag(delete_proxy_tag_edit.tag_id)
 
     for new_proxy_tag_edit in filter_edit_type(batch_edit.edits, NewProxyTagEdit):
         ensure_new(new_proxy_tag_edit.tag)
@@ -81,6 +83,15 @@ async def handle_batch_edit(batch_edit: BatchEdit, owner: UserID, database: Data
     for edit_proxy_tag_edit in filter_edit_type(batch_edit.edits, EditProxyTagEdit):
         await ensure_id_exists(edit_proxy_tag_edit.value.id, "PROXY_TAG")
 
+    for edit_proxy_field in filter_edit_type(batch_edit.edits, EditProxyField):
+        await ensure_id_exists(edit_proxy_field.id, "PROXY")
+        if edit_proxy_field.kv.get("field") == "tags":
+            for tag in edit_proxy_field.kv.get("value", []):
+                await ensure_id_exists(tag, "PROXY_TAG")
+
+    for edit_proxy_tag_field in filter_edit_type(batch_edit.edits, EditProxyTagField):
+        await ensure_id_exists(edit_proxy_tag_field.id, "PROXY_TAG")
+
     for set_relationship_edit in filter_edit_type(batch_edit.edits, SetRelationshipEdit):
         await ensure_id_exists(set_relationship_edit.value.proxy, "PROXY")
         for tag in set_relationship_edit.value.tags:
@@ -90,12 +101,14 @@ async def handle_batch_edit(batch_edit: BatchEdit, owner: UserID, database: Data
     # DATABASE
 
     for delete_proxy_edit in filter_edit_type(batch_edit.edits, DeleteProxyEdit):
-        ignored_ids.append(ID(delete_proxy_edit.proxy_id, "PROXY"))
-        await database.proxies.delete(ID_(delete_proxy_edit.proxy_id))
+        if isinstance(delete_proxy_edit.proxy_id, int):
+            ignored_ids.append(ID(delete_proxy_edit.proxy_id, "PROXY"))
+            await database.proxies.delete(ID_(delete_proxy_edit.proxy_id))
 
     for delete_proxy_tag_edit in filter_edit_type(batch_edit.edits, DeleteProxyTagEdit):
-        ignored_ids.append(ID(delete_proxy_tag_edit.tag_id, "PROXY_TAG"))
-        await database.tags.delete(ID_(delete_proxy_tag_edit.tag_id))
+        if isinstance(delete_proxy_tag_edit.tag_id, int):
+            ignored_ids.append(ID(delete_proxy_tag_edit.tag_id, "PROXY_TAG"))
+            await database.tags.delete(ID_(delete_proxy_tag_edit.tag_id))
 
     for new_proxy_tag_edit in filter_edit_type(batch_edit.edits, NewProxyTagEdit):
         assert isinstance(new_proxy_tag_edit.tag.id, EphemeralID)
@@ -120,6 +133,36 @@ async def handle_batch_edit(batch_edit: BatchEdit, owner: UserID, database: Data
             continue
         proxy_id = get_id(edit_proxy_edit.value.id, "PROXY")
         await database.proxies.update(edit_proxy_edit.value.to_source(proxy_id, owner))
+
+    for edit_proxy_field in filter_edit_type(batch_edit.edits, EditProxyField):
+        if isinstance(edit_proxy_field.id, int) and ID(edit_proxy_field.id, "PROXY") in ignored_ids:
+            continue
+        proxy_id = get_id(edit_proxy_field.id, "PROXY")
+        field = edit_proxy_field.kv.get("field")
+        value = edit_proxy_field.kv.get("value")
+        if field == "tags":
+            tag_ids = [get_id(t, "PROXY_TAG") for t in value if t is not None]
+            await database.relationships.set_relationship(proxy_id, tag_ids)
+        else:
+            prox = await database.proxies.get_full(proxy_id)
+            if prox:
+                if field == "forms":
+                    prox.forms = value
+                elif hasattr(prox, field):
+                    setattr(prox, field, value)
+                await database.proxies.update(prox)
+
+    for edit_proxy_tag_field in filter_edit_type(batch_edit.edits, EditProxyTagField):
+        if isinstance(edit_proxy_tag_field.id, int) and ID(edit_proxy_tag_field.id, "PROXY_TAG") in ignored_ids:
+            continue
+        tag_id = get_id(edit_proxy_tag_field.id, "PROXY_TAG")
+        field = edit_proxy_tag_field.kv.get("field")
+        value = edit_proxy_tag_field.kv.get("value")
+        tg = await database.tags.get(tag_id)
+        if tg:
+            if hasattr(tg, field):
+                setattr(tg, field, value)
+            await database.tags.update(tg)
 
     for set_relationship_edit in filter_edit_type(batch_edit.edits, SetRelationshipEdit):
         proxy_id = get_id(set_relationship_edit.value.proxy, "PROXY")

@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, Any
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,7 @@ class ProxyTag(BaseModel):
     description: str
     creation_date: float
     tag: str
+    owner: int | None = None
 
     @classmethod
     def from_source(cls, source: source_models.ProxyTag) -> ProxyTag:
@@ -27,7 +28,8 @@ class ProxyTag(BaseModel):
             name=source.name,
             description=source.description,
             creation_date=source.creation_date,
-            tag=source.tag
+            tag=source.tag,
+            owner=source.owner
         )
 
     def to_source(self, id_slot: int, owner: UserID) -> source_models.ProxyTag:
@@ -53,8 +55,10 @@ class Proxy(BaseModel):
     current_form: str
     pronouns: str
     times_used: int
+    tags: list[int | EphemeralID] = []
 
     effective_name: str = ""
+    owner: int | None = None
 
     @classmethod
     def from_source(cls, source: source_models.FullProxy, relationships: dict[int, list[source_models.ProxyTag]]) -> Proxy:
@@ -70,7 +74,9 @@ class Proxy(BaseModel):
             current_form=source.current_form,
             pronouns=source.pronouns,
             times_used=source.times_used,
-            effective_name=source.effective_name(relationships.get(source.id, []))
+            effective_name=source.effective_name(relationships.get(source.id, [])),
+            tags=[t.id for t in relationships.get(source.id, [])],
+            owner=source.owner
         )
 
     def to_source(self, id_slot: int, owner: UserID) -> source_models.FullProxy:
@@ -107,11 +113,11 @@ class NewProxyTagEdit(BaseModel):
 
 class DeleteProxyEdit(BaseModel):
     edit_type: Literal["DELETE_PROXY"]
-    proxy_id: int
+    proxy_id: int | EphemeralID
 
 class DeleteProxyTagEdit(BaseModel):
     edit_type: Literal["DELETE_PROXY_TAG"]
-    tag_id: int
+    tag_id: int | EphemeralID
 
 class EditProxyEdit(BaseModel):
     edit_type: Literal["EDIT_PROXY"]
@@ -125,12 +131,24 @@ class SetRelationshipEdit(BaseModel):
     edit_type: Literal["SET_RELATIONSHIP"]
     value: Relationship
 
+class EditProxyField(BaseModel):
+    edit_type: Literal["EDIT_PROXY_FIELD"]
+    id: int | EphemeralID
+    kv: dict[str, Any]
+
+class EditProxyTagField(BaseModel):
+    edit_type: Literal["EDIT_PROXY_TAG_FIELD"]
+    id: int | EphemeralID
+    kv: dict[str, Any]
+
 class Edit(BaseModel):
     edit: (
             NewProxyEdit |
             NewProxyTagEdit |
             EditProxyEdit |
             EditProxyTagEdit |
+            EditProxyField |
+            EditProxyTagField |
             DeleteProxyEdit |
             DeleteProxyTagEdit |
             SetRelationshipEdit

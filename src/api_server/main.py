@@ -1,3 +1,4 @@
+from urllib.parse import urlsplit
 import aiohttp
 from fastapi import HTTPException
 from fastapi.params import Depends
@@ -55,6 +56,39 @@ def _():
             user_id=session.user_id
         )
 
+    @router.get(
+        "/proxies",
+        response_model=list[Proxy]
+    )
+    @app.limiter.limit(app.context.config.api_server.ratelimits.get_info)
+    async def _(request: Request, session: Session = Depends(require_session)) -> list[Proxy]:
+        if session.user_id == -1:
+            return []
+
+        proxies = await app.context.database.proxies.full_from_user(session.user_id)
+        relationships = await app.context.database.relationships.bulk_get_relationships([proxy.id for proxy in proxies])
+        full_relationships = {
+            k: await app.context.database.tags.fetch_bulk(v)
+            for k, v in relationships.items()
+        }
+        return [
+            Proxy.from_source(proxy, full_relationships) for proxy in proxies
+        ]
+
+    @router.get(
+        "/tags",
+        response_model=list[ProxyTag]
+    )
+    @app.limiter.limit(app.context.config.api_server.ratelimits.get_info)
+    async def _(request: Request, session: Session = Depends(require_session)) -> list[ProxyTag]:
+        if session.user_id == -1:
+            return []
+
+        tags = await app.context.database.tags.from_user(session.user_id)
+        return [
+            ProxyTag.from_source(tag) for tag in tags
+        ]
+
 
     @router.post("/edit", status_code=200)
     @app.limiter.limit(app.context.config.api_server.ratelimits.edit)
@@ -107,7 +141,9 @@ def _():
 
         @router.get("/auth/fluxer", status_code=307)
         async def _(redirect_uri: str) -> RedirectResponse:
-            return RedirectResponse(f"https://web.fluxer.app/oauth2/authorize?client_id={fluxer.client_id}&scope=identify&redirect_uri={redirect_uri}")
+            parsed = urlsplit(str(app.context.config.fluxer.api_url))
+            base_url = f"{parsed.scheme}://{parsed.netloc}"
+            return RedirectResponse(f"{base_url}/oauth2/authorize?client_id={fluxer.client_id}&scope=identify&redirect_uri={redirect_uri}")
 
         @router.post("/auth/fluxer/login", response_model=LoginInformation)
         async def _(request: Request) -> LoginInformation:

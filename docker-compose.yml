@@ -1,0 +1,60 @@
+services:
+  fishingbucket:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: fishingbucket:latest
+    container_name: fishingbucket
+    user: "1000:1000"
+    restart: unless-stopped
+
+    ports:
+      - "${api_port:-5005}:${api_port:-5005}"
+
+    environment:
+      TZ: "${TZ:-America/Chicago}"
+
+    volumes:
+      - type: bind
+        source: ${CONFIG_PATH:-./config.json}
+        target: /app/config/config.json
+        read_only: true
+
+      - type: bind
+        source: ${DATA_PATH:-./data}
+        target: /app/data
+
+      - type: bind
+        source: ${RUNTIME_PATH:-./runtime}
+        target: /app/runtime
+
+    networks:
+      - fishingbucket-isolated
+
+  dashboard:
+    build:
+      context: ${WEBSITE_PATH:-../FishingBucketWebsite}
+      dockerfile: Dockerfile
+
+    image: fishingbucket-website:latest
+    container_name: fishingbucket-website
+    restart: unless-stopped
+
+    ports:
+      - "${DASHBOARD_PORT:-3000}:3000"
+
+    environment:
+      PORT: 3000
+      HOST: "0.0.0.0"
+      ORIGIN: "${DASHBOARD_ORIGIN:-https://proxy.example.com}"
+      BACKEND_URL: "http://fishingbucket:5005"
+      API_TARGET: "http://fishingbucket:5005"
+
+    networks:
+      - fishingbucket-isolated
+
+networks:
+  fishingbucket-isolated:
+    name: fishingbucket-isolated
+    driver: bridge

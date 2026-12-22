@@ -1,0 +1,30 @@
+https://proxy.example.com {
+  @cors_preflight {
+    method OPTIONS
+    header Origin *
+  }
+  
+  respond @cors_preflight 204
+  
+  handle @cors_preflight {
+    header {      Access-Control-Allow-Origin "https://proxy.example.com"
+      Access-Control-Allow-Methods "GET, POST, OPTIONS"
+      Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With"
+      Access-Control-Max-Age "3600"
+    }
+  }
+  
+  header {
+    Access-Control-Allow-Origin "https://proxy.example.com"
+    Access-Control-Allow-Credentials "true"
+    Access-Control-Expose-Headers "Content-Length, X-Request-ID"
+  }
+
+  reverse_proxy localhost:5005 {
+    header_up Host {host}
+    header_up X-Real-IP {remote}
+    header_up X-Forwarded-For {remote}
+    header_up X-Forwarded-Proto {scheme}
+    header_up Origin {http.request.header.Origin}
+  }
+}
